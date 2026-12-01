@@ -12,8 +12,11 @@
  * the grader sets; /output is only the fallback for a local run.
  * Nothing here chmods, removes, renames or recreates the output
  * directory itself — it only writes one fresh file inside it.
+ * The file itself is pinned to mode 0644 explicitly (write option
+ * plus chmodSync), so the result does not depend on the caller's
+ * umask: a restrictive umask must not leave entry.txt unreadable.
  */
-import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { chmodSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 
 const ENTRY =
@@ -39,7 +42,12 @@ if (ENTRY.includes("\n") || ENTRY.includes("\r")) {
 }
 
 mkdirSync(OUTPUT_DIR, { recursive: true });
-writeFileSync(OUTPUT_FILE, ENTRY, "utf8");
+// Pin the file mode explicitly: the mode option only applies when
+// the file is created, so chmodSync afterwards also covers a
+// pre-existing entry.txt with a different mode. The directory
+// itself is never chmodded.
+writeFileSync(OUTPUT_FILE, ENTRY, { encoding: "utf8", mode: 0o644 });
+chmodSync(OUTPUT_FILE, 0o644);
 
 const readBack = readFileSync(OUTPUT_FILE, "utf8");
 if (readBack !== ENTRY) {
